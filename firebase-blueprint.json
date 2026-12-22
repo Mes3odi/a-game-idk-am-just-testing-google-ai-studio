@@ -1,0 +1,179 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player profile, preferences, XP, unlocked badges, and per-game best scores.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["star", "cloud", "drop", "leaf", "note", "spark", "orb", "crown"]
+        },
+        "avatarColor": {
+          "type": "string",
+          "enum": ["sky", "aqua", "emerald", "amber", "rose", "indigo"]
+        },
+        "soundEnabled": {
+          "type": "boolean"
+        },
+        "clock24h": {
+          "type": "boolean"
+        },
+        "totalXp": {
+          "type": "number"
+        },
+        "gamesPlayed": {
+          "type": "number"
+        },
+        "unlockedBadges": {
+          "type": "array"
+        },
+        "bestScores": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "avatarId",
+        "avatarColor",
+        "soundEnabled",
+        "clock24h",
+        "totalXp",
+        "gamesPlayed",
+        "unlockedBadges",
+        "bestScores",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameRun": {
+      "title": "GameRun",
+      "description": "Individual completed match record stored under a player's private runs subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameId": {
+          "type": "string",
+          "enum": ["trivia", "memory", "math", "scramble", "reflex", "echo"]
+        },
+        "mode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "score": {
+          "type": "number"
+        },
+        "metricLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "gameId",
+        "mode",
+        "score",
+        "metricLabel",
+        "createdAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII high score row keyed deterministically by {userId}_{gameId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameId": {
+          "type": "string",
+          "enum": ["trivia", "memory", "math", "scramble", "reflex", "echo"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["star", "cloud", "drop", "leaf", "note", "spark", "orb", "crown"]
+        },
+        "avatarColor": {
+          "type": "string",
+          "enum": ["sky", "aqua", "emerald", "amber", "rose", "indigo"]
+        },
+        "score": {
+          "type": "number"
+        },
+        "isLowerBetter": {
+          "type": "boolean"
+        },
+        "metricLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "gameId",
+        "displayName",
+        "avatarId",
+        "avatarColor",
+        "score",
+        "isLowerBetter",
+        "metricLabel",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile containing display preferences, XP, unlocked badge IDs, and personal best scores."
+    },
+    "/users/{userId}/runs/{runId}": {
+      "schema": { "$ref": "#/entities/GameRun" },
+      "description": "Owner-only recent play history subcollection."
+    },
+    "/leaderboards/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII best score per player per game, keyed by {userId}_{gameId}."
+    }
+  }
+}

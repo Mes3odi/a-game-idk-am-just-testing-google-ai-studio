@@ -1,0 +1,6 @@
+{
+  "name": "BreezeBox",
+  "description": "A glossy console-menu-inspired interactive game and quiz hub with six quick-play channels, tactile audio chimes, and cross-device cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

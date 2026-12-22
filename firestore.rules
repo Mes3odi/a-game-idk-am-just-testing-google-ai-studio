@@ -1,0 +1,273 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isGameId(val) {
+      return val is string && val in ['trivia', 'memory', 'math', 'scramble', 'reflex', 'echo'];
+    }
+
+    function isAvatarId(val) {
+      return val is string && val in ['star', 'cloud', 'drop', 'leaf', 'note', 'spark', 'orb', 'crown'];
+    }
+
+    function isAvatarColor(val) {
+      return val is string && val in ['sky', 'aqua', 'emerald', 'amber', 'rose', 'indigo'];
+    }
+
+    function isBoundedNumber(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function isValidBestScores(scores) {
+      return scores is map
+        && scores.keys().hasOnly(['trivia', 'memory', 'math', 'scramble', 'reflex', 'echo'])
+        && (!('trivia' in scores) || isBoundedNumber(scores.trivia, 0, 1000000))
+        && (!('memory' in scores) || isBoundedNumber(scores.memory, 0, 1000000))
+        && (!('math' in scores) || isBoundedNumber(scores.math, 0, 1000000))
+        && (!('scramble' in scores) || isBoundedNumber(scores.scramble, 0, 1000000))
+        && (!('reflex' in scores) || isBoundedNumber(scores.reflex, 0, 1000000))
+        && (!('echo' in scores) || isBoundedNumber(scores.echo, 0, 1000000));
+    }
+
+    function isValidBadgeList(badges) {
+      return badges is list
+        && badges.size() <= 30
+        && (badges.size() == 0 || (badges[0] is string && badges[0].size() >= 1 && badges[0].size() <= 40));
+    }
+
+    // Validation blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'avatarId',
+          'avatarColor',
+          'soundEnabled',
+          'clock24h',
+          'totalXp',
+          'gamesPlayed',
+          'unlockedBadges',
+          'bestScores',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'avatarId',
+          'avatarColor',
+          'soundEnabled',
+          'clock24h',
+          'totalXp',
+          'gamesPlayed',
+          'unlockedBadges',
+          'bestScores',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 24
+        && isAvatarId(data.avatarId)
+        && isAvatarColor(data.avatarColor)
+        && data.soundEnabled is bool
+        && data.clock24h is bool
+        && isBoundedNumber(data.totalXp, 0, 10000000)
+        && isBoundedNumber(data.gamesPlayed, 0, 1000000)
+        && isValidBadgeList(data.unlockedBadges)
+        && isValidBestScores(data.bestScores)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: GameRun
+    function isValidGameRun(data) {
+      return data.keys().hasAll([
+          'userId',
+          'gameId',
+          'mode',
+          'score',
+          'metricLabel',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'gameId',
+          'mode',
+          'score',
+          'metricLabel',
+          'createdAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isGameId(data.gameId)
+        && data.mode is string
+        && data.mode.size() >= 1
+        && data.mode.size() <= 32
+        && isBoundedNumber(data.score, 0, 1000000)
+        && data.metricLabel is string
+        && data.metricLabel.size() >= 1
+        && data.metricLabel.size() <= 48
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: LeaderboardEntry
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'userId',
+          'gameId',
+          'displayName',
+          'avatarId',
+          'avatarColor',
+          'score',
+          'isLowerBetter',
+          'metricLabel',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'gameId',
+          'displayName',
+          'avatarId',
+          'avatarColor',
+          'score',
+          'isLowerBetter',
+          'metricLabel',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isGameId(data.gameId)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 24
+        && isAvatarId(data.avatarId)
+        && isAvatarColor(data.avatarColor)
+        && isBoundedNumber(data.score, 0, 1000000)
+        && data.isLowerBetter is bool
+        && data.isLowerBetter == (data.gameId == 'reflex')
+        && data.metricLabel is string
+        && data.metricLabel.size() >= 1
+        && data.metricLabel.size() <= 48
+        && data.updatedAt is timestamp;
+    }
+
+    // Private user profiles (no PII stored)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update display profile / avatar
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarId', 'avatarColor', 'updatedAt'])
+          // Action: Update sound or clock preferences
+          || incoming().diff(existing()).affectedKeys().hasOnly(['soundEnabled', 'clock24h', 'updatedAt'])
+          // Action: Record game progress / merge guest progress
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['totalXp', 'gamesPlayed', 'unlockedBadges', 'bestScores', 'updatedAt'])
+            && incoming().totalXp >= existing().totalXp
+            && incoming().gamesPlayed >= existing().gamesPlayed
+          )
+        );
+      allow delete: if false;
+
+      // Owner-only recent game runs
+      match /runs/{runId} {
+        allow get: if isValidId(userId) && isValidId(runId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid && request.query.limit != null && request.query.limit <= 25;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(runId)
+          && userId == request.auth.uid
+          && isValidGameRun(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // Public non-PII leaderboard entries keyed by {userId}_{gameId}
+    match /leaderboards/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId);
+      allow list: if isSignedIn()
+        && request.query.limit != null
+        && request.query.limit <= 50
+        && resource.data.score >= 0
+        && isGameId(resource.data.gameId);
+      allow create: if isVerified()
+        && isValidId(entryId)
+        && isValidLeaderboardEntry(incoming())
+        && entryId == request.auth.uid + '_' + incoming().gameId
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isVerified()
+        && isValidId(entryId)
+        && isValidLeaderboardEntry(incoming())
+        && entryId == request.auth.uid + '_' + existing().gameId
+        && incoming().userId == existing().userId
+        && incoming().gameId == existing().gameId
+        && incoming().isLowerBetter == existing().isLowerBetter
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update public avatar/display name
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarId', 'avatarColor', 'updatedAt'])
+          // Action: Record an improved high score
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['score', 'metricLabel', 'displayName', 'avatarId', 'avatarColor', 'updatedAt'])
+            && (
+              (existing().isLowerBetter && incoming().score <= existing().score)
+              || (!existing().isLowerBetter && incoming().score >= existing().score)
+            )
+          )
+        );
+      allow delete: if isVerified()
+        && isValidId(entryId)
+        && existing().userId == request.auth.uid;
+    }
+  }
+}
