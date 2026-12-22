@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BreezeBox — Mini Web Preview</title>
+  <meta name="description" content="Lightweight standalone preview of BreezeBox, a glossy console-menu-inspired interactive game and quiz hub." />
+  <style>
+    :root {
+      --ink: #1e293b;
+      --muted: #526277;
+      --sky: #0ea5e9;
+      --sky-glow: rgba(31, 182, 255, 0.32);
+      --border: #cbd7e3;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      font-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 90% 55% at 50% -10%, rgba(255,255,255,0.96) 0%, rgba(235,243,251,0.68) 55%, rgba(220,232,244,0.52) 100%),
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255,255,255,0.42) 0px,
+          rgba(255,255,255,0.42) 1px,
+          rgba(218,229,240,0.16) 1px,
+          rgba(218,229,240,0.16) 4px
+        ),
+        linear-gradient(180deg, #f6f9fc 0%, #eaf0f6 62%, #dee7f0 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    header { width: 100%; padding: 18px 24px 8px; }
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      font-size: 25px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: #334155;
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+    .brand:hover { color: #0284c7; }
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      padding: 16px 24px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .grid {
+      width: 100%;
+      max-width: 1120px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      header, main { padding-left: 16px; padding-right: 16px; }
+    }
+
+    .tile {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      border-radius: 24px;
+      border: 2.5px solid var(--border);
+      background: linear-gradient(180deg, #ffffff 0%, #f1f6fb 100%);
+      box-shadow:
+        0 10px 24px -10px rgba(30,58,95,0.18),
+        0 2px 6px rgba(30,58,95,0.08),
+        inset 0 2px 0 rgba(255,255,255,0.95);
+      overflow: hidden;
+      cursor: pointer;
+      text-align: left;
+      padding: 0;
+      transition: transform 190ms cubic-bezier(0.16,1,0.3,1), box-shadow 190ms ease, border-color 190ms ease;
+    }
+    .tile:hover, .tile:focus-visible {
+      outline: none;
+      transform: translateY(-3px) scale(1.028);
+      border-color: #1fb6ff;
+      box-shadow:
+        0 0 0 4px var(--sky-glow),
+        0 16px 32px -12px rgba(14,165,233,0.36),
+        inset 0 2px 0 rgba(255,255,255,0.98);
+      z-index: 5;
+    }
+    .tile:active { transform: translateY(0) scale(0.99); }
+
+    .art {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sheen {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.14) 40%, rgba(255,255,255,0) 56%);
+      pointer-events: none;
+    }
+    .scrim {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 62px;
+      background: linear-gradient(to top, rgba(15,23,42,0.68), rgba(15,23,42,0.22), transparent);
+      pointer-events: none;
+    }
+    .tile-info {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 10px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px;
+      color: #fff;
+    }
+    .tile-title {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.15;
+      text-shadow: 0 1px 4px rgba(15,23,42,0.4);
+    }
+    .tile-sub {
+      font-size: 11px;
+      color: rgba(224,242,254,0.95);
+      margin-top: 2px;
+    }
+    .playable-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: #fff;
+      background: rgba(14,165,233,0.85);
+      border: 1px solid rgba(255,255,255,0.6);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    footer { position: relative; padding-top: 16px; user-select: none; }
+    .wave { position: absolute; top: 0; left: 0; right: 0; height: 22px; pointer-events: none; }
+    .dock {
+      background: linear-gradient(180deg, #e4ecf4 0%, #d8e3ee 55%, #cfdbe7 100%);
+      border-top: 1px solid rgba(255,255,255,0.75);
+      padding: 12px 24px;
+    }
+    .dock-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .orb {
+      background: radial-gradient(circle at 35% 24%, #ffffff 0%, #f1f6fb 56%, #d9e4ef 100%);
+      border: 2px solid #bac9d8;
+      color: #1e293b;
+      box-shadow: 0 6px 14px -4px rgba(30,58,95,0.2), inset 0 2px 3px rgba(255,255,255,0.98);
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    }
+    .orb:hover, .orb:focus-visible {
+      outline: none;
+      border-color: #1fb6ff;
+      transform: scale(1.06);
+      box-shadow: 0 0 0 4px rgba(31,182,255,0.26), 0 8px 18px -6px rgba(14,165,233,0.34);
+    }
+    .orb-icon { width: 44px; height: 44px; }
+    .orb-profile { height: 46px; padding: 0 16px 0 8px; font-size: 13px; font-weight: 600; }
+    .avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #68d2ff 0%, #1aa7f2 55%, #0369a1 100%);
+      border: 1.5px solid #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 14px;
+    }
+    .clock-btn {
+      background: none;
+      border: 0;
+      cursor: pointer;
+      text-align: center;
+      padding: 4px 12px;
+      border-radius: 14px;
+    }
+    .clock-btn:hover { background: rgba(255,255,255,0.45); }
+    .clock-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 26px;
+      font-weight: 600;
+      color: #334155;
+      line-height: 1;
+    }
+    .clock-ampm { font-size: 11px; color: #64748b; margin-left: 4px; font-weight: 600; }
+    .clock-date { font-size: 11px; color: #64748b; margin-top: 3px; font-weight: 500; }
+    .dock-right { display: flex; align-items: center; gap: 8px; }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(15,23,42,0.28);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .backdrop.open { display: flex; }
+    .stage {
+      width: 100%;
+      max-width: 580px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(242,247,252,0.98) 100%);
+      border: 2px solid #c9d6e4;
+      border-radius: 28px;
+      box-shadow: 0 24px 60px -20px rgba(15,38,68,0.28), inset 0 2px 0 #fff;
+      overflow: hidden;
+      animation: openPop 210ms cubic-bezier(0.16,1,0.3,1);
+    }
+    @keyframes openPop {
+      from { opacity: 0; transform: scale(0.94) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .stage-head {
+      padding: 18px 24px;
+      border-bottom: 1px solid rgba(203,215,227,0.8);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(180deg, #fff 0%, #f0f7fe 100%);
+    }
+    .stage-head h2 { font-size: 22px; font-weight: 700; color: #1e293b; }
+    .stage-sub { font-size: 12px; color: #0284c7; font-weight: 600; }
+    .stage-body { padding: 22px 24px; font-size: 14px; line-height: 1.55; color: #475569; }
+    .stage-foot {
+      padding: 14px 24px;
+      background: linear-gradient(180deg, #eef4fa 0%, #e1ebf4 100%);
+      border-top: 1px solid rgba(203,215,227,0.8);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .btn-primary, .btn-secondary {
+      border-radius: 999px;
+      padding: 9px 22px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 150ms ease, filter 150ms ease;
+    }
+    .btn-primary {
+      background: linear-gradient(180deg, #5fd0ff 0%, #19a7f5 50%, #0284c7 100%);
+      border: 1.5px solid #0ea5e9;
+      color: #fff;
+      box-shadow: 0 6px 14px -4px rgba(2,132,199,0.42), inset 0 1.5px 0 rgba(255,255,255,0.75);
+    }
+    .btn-primary:hover { filter: brightness(1.05); transform: translateY(-1px); }
+    .btn-secondary {
+      background: linear-gradient(180deg, #fff 0%, #eef4fa 55%, #e1ebf5 100%);
+      border: 1.5px solid #c3d2e1;
+      color: #1e293b;
+      box-shadow: 0 4px 10px -4px rgba(30,58,95,0.16), inset 0 1.5px 0 #fff;
+    }
+    .btn-secondary:hover { border-color: #38bdf8; }
+
+    .quiz-opt {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 11px 14px;
+      margin-top: 8px;
+      border-radius: 16px;
+      border: 2px solid #dbe4ee;
+      background: #fff;
+      color: #1e293b;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .quiz-opt:hover:not(:disabled) { border-color: #38bdf8; background: #f0f9ff; }
+    .quiz-opt.ok { border-color: #10b981; background: #ecfdf5; color: #065f46; }
+    .quiz-opt.bad { border-color: #f43f5e; background: #fff1f2; color: #9f1239; }
+
+    .reflex-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0; }
+    .reflex-disc {
+      width: 184px;
+      height: 184px;
+      border-radius: 999px;
+      border: 4px solid #7dd3fc;
+      background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
+      color: #0f172a;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 12px 26px -10px rgba(14,165,233,0.35), inset 0 4px 10px rgba(255,255,255,0.9);
+      transition: transform 120ms ease, background 120ms ease;
+    }
+    .reflex-disc.wait { background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%); border-color: #bae6fd; color: #fff; }
+    .reflex-disc.go { background: linear-gradient(180deg, #34d399 0%, #059669 100%); border-color: #a7f3d0; color: #fff; box-shadow: 0 0 0 10px rgba(16,185,129,0.28); }
+    .reflex-disc.early { background: linear-gradient(180deg, #fbbf24 0%, #ea580c 100%); border-color: #fde68a; color: #fff; }
+
+    .echo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 118px);
+      gap: 12px;
+      justify-content: center;
+      margin: 12px auto 4px;
+    }
+    .echo-pad {
+      height: 100px;
+      border-radius: 22px;
+      border: 2px solid #fff;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 8px 18px -8px rgba(15,23,42,0.3), inset 0 2px 6px rgba(255,255,255,0.55);
+      transition: transform 120ms ease, filter 120ms ease;
+    }
+    .echo-pad.lit { transform: scale(1.06); filter: brightness(1.22); }
+    .p0 { background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%); }
+    .p1 { background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%); }
+    .p2 { background: linear-gradient(180deg, #6ee7b7 0%, #059669 100%); }
+    .p3 { background: linear-gradient(180deg, #fda4af 0%, #e11d48 100%); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tile, .orb, .btn-primary, .btn-secondary, .stage { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <button class="brand" id="homeBtn" type="button">BreezeBox</button>
+      <div class="meta">
+        <span>Mini Web Preview</span>
+        <span aria-hidden="true">·</span>
+        <span id="xpLabel">0 XP</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid" id="channelGrid" aria-label="BreezeBox Channel Grid"></div>
+  </main>
+
+  <footer>
+    <svg class="wave" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,44 C260,44 330,8 480,8 L960,8 C1110,8 1180,44 1440,44 L1440,48 L0,48 Z" fill="#d9e4ee" fill-opacity="0.92"></path>
+      <path d="M0,46 C260,46 330,11 480,11 L960,11 C1110,11 1180,46 1440,46" fill="none" stroke="#5cb9e8" stroke-opacity="0.65" stroke-width="2.5"></path>
+    </svg>
+    <div class="dock">
+      <div class="dock-inner">
+        <button class="orb orb-profile" type="button" id="profileBtn">
+          <span class="avatar" aria-hidden="true">★</span>
+          <span>Guest Preview</span>
+        </button>
+
+        <button class="clock-btn" type="button" id="clockBtn" title="Toggle 12h / 24h">
+          <div>
+            <span class="clock-time" id="clockTime">12:00</span><span class="clock-ampm" id="clockAmPm">PM</span>
+          </div>
+          <div class="clock-date" id="clockDate">Tue, Dec 22</div>
+        </button>
+
+        <div class="dock-right">
+          <button class="orb orb-icon" type="button" id="soundBtn" title="Toggle sound" aria-label="Toggle sound">🔊</button>
+          <button class="orb orb-icon" type="button" id="trophyBtn" title="Trophy Case" aria-label="Trophy Case">🏆</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <div class="backdrop" id="backdrop" role="dialog" aria-modal="true">
+    <div class="stage">
+      <div class="stage-head">
+        <div>
+          <div class="stage-sub" id="modalSub">Channel</div>
+          <h2 id="modalTitle">Title</h2>
+        </div>
+      </div>
+      <div class="stage-body" id="modalBody"></div>
+      <div class="stage-foot">
+        <button class="btn-secondary" type="button" id="closeModalBtn">Menu</button>
+        <div id="modalActionSlot"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      let audioCtx = null;
+      let soundOn = true;
+      let clock24 = false;
+      let xp = 0;
+
+      function tone(freq, dur, type, peak, delay, endFreq) {
+        if (!soundOn) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) {
+          try { audioCtx = new AC(); } catch (_) { return; }
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const now = audioCtx.currentTime + (delay || 0);
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peak || 0.06, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + dur + 0.02);
+      }
+
+      const sfx = {
+        hover: () => tone(1046, 0.05, 'sine', 0.025, 0, 1220),
+        click: () => tone(698, 0.07, 'triangle', 0.05, 0, 880),
+        open: () => { tone(523.25, 0.14, 'sine', 0.05, 0); tone(659.25, 0.16, 'sine', 0.045, 0.05); tone(1046.5, 0.24, 'sine', 0.04, 0.1); },
+        back: () => tone(587.33, 0.11, 'sine', 0.045, 0, 440),
+        ok: () => { tone(587.33, 0.12, 'sine', 0.055, 0); tone(880, 0.2, 'sine', 0.055, 0.06); },
+        bad: () => { tone(260, 0.14, 'triangle', 0.055, 0, 190); },
+        go: () => { tone(880, 0.12, 'triangle', 0.065, 0); tone(1318.5, 0.22, 'sine', 0.055, 0.05); },
+        note: (i) => { const n = [392, 523.25, 659.25, 783.99]; tone(n[i % 4], 0.3, 'sine', 0.07, 0); }
+      };
+
+      function addXp(amount) {
+        xp += amount;
+        document.getElementById('xpLabel').textContent = xp.toLocaleString() + ' XP';
+      }
+
+      const CHANNELS = [
+        {
+          id: 'trivia',
+          title: 'Trivia Splash',
+          sub: 'Quiz · 60 Questions',
+          playable: true,
+          bg: 'linear-gradient(135deg,#e0f2fe 0%,#bae6fd 50%,#7dd3fc 100%)',
+          svg: '<svg width="92" height="92" viewBox="0 0 92 92" fill="none"><circle cx="46" cy="46" r="31" fill="rgba(255,255,255,0.68)" stroke="#fff" stroke-width="3"/><ellipse cx="46" cy="46" rx="41" ry="13" transform="rotate(-18 46 46)" stroke="rgba(14,165,233,0.55)" stroke-width="4"/><text x="46" y="56" text-anchor="middle" font-size="38" font-weight="800" fill="#0284c7">?</text></svg>',
+          desc: 'Pick from 5 categories or Random Mix, earn streak multipliers, and review explanations after every round.'
+        },
+        {
+          id: 'memory',
+          title: 'Memory Pairs',
+          sub: 'Cards · 3 Board Sizes',
+          playable: false,
+          bg: 'linear-gradient(135deg,#ecfeff 0%,#a5f3fc 52%,#67e8f9 100%)',
+          svg: '<svg width="110" height="78" viewBox="0 0 110 78" fill="none"><rect x="14" y="12" width="42" height="52" rx="12" transform="rotate(-7 14 12)" fill="#fff" fill-opacity="0.92" stroke="#22d3ee" stroke-width="2.5"/><rect x="52" y="14" width="42" height="52" rx="12" transform="rotate(7 52 14)" fill="#cffafe" stroke="#06b6d4" stroke-width="2.5"/><text x="35" y="45" text-anchor="middle" font-size="22" fill="#0891b2">★</text><text x="72" y="46" text-anchor="middle" font-size="22" fill="#0e7490">◆</text></svg>',
+          desc: 'Flip glossy porcelain tiles on 4×3, 4×4, or 6×4 boards to match emblem pairs with fewer moves and fast streaks.'
+        },
+        {
+          id: 'math',
+          title: 'Speed Math',
+          sub: 'Sprint · 60 Seconds',
+          playable: false,
+          bg: 'linear-gradient(135deg,#dbeafe 0%,#60a5fa 55%,#2563eb 100%)',
+          svg: '<svg width="120" height="64" viewBox="0 0 120 64" fill="none"><text x="60" y="44" text-anchor="middle" font-size="36" font-weight="800" fill="rgba(255,255,255,0.92)" letter-spacing="6">+ − ×</text></svg>',
+          desc: 'Race a crisp 60-second clock solving escalating equations with a clickable glass keypad and full keyboard support.'
+        },
+        {
+          id: 'scramble',
+          title: 'Word Scramble',
+          sub: 'Puzzle · 48 Words',
+          playable: false,
+          bg: 'linear-gradient(135deg,#fffbeb 0%,#fde68a 52%,#f59e0b 100%)',
+          svg: '<svg width="126" height="62" viewBox="0 0 126 62" fill="none"><rect x="10" y="14" width="32" height="34" rx="9" fill="#fff" stroke="#f59e0b" stroke-width="2"/><rect x="47" y="8" width="32" height="34" rx="9" fill="#e0f2fe" stroke="#0ea5e9" stroke-width="2"/><rect x="84" y="16" width="32" height="34" rx="9" fill="#fff" stroke="#f59e0b" stroke-width="2"/><text x="26" y="37" text-anchor="middle" font-size="18" font-weight="800" fill="#b45309">W</text><text x="63" y="31" text-anchor="middle" font-size="18" font-weight="800" fill="#0369a1">O</text><text x="100" y="39" text-anchor="middle" font-size="18" font-weight="800" fill="#b45309">R</text></svg>',
+          desc: 'Rearrange glazed ceramic letter tiles across Animals, Space, Travel, and Kitchen themes with helpful two-tier hints.'
+        },
+        {
+          id: 'reflex',
+          title: 'Reflex Pulse',
+          sub: 'Timing · ms Precision',
+          playable: true,
+          bg: 'linear-gradient(135deg,#ecfeff 0%,#67e8f9 55%,#0891b2 100%)',
+          svg: '<svg width="100" height="100" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="38" stroke="rgba(255,255,255,0.55)" stroke-width="3"/><circle cx="50" cy="50" r="25" stroke="rgba(255,255,255,0.75)" stroke-width="3"/><circle cx="50" cy="50" r="13" fill="#fff" fill-opacity="0.92"/></svg>',
+          desc: 'Wait for the aqua ring to flash emerald, then tap or hit Space as fast as you can to test your reaction speed.'
+        },
+        {
+          id: 'echo',
+          title: 'Color Echo',
+          sub: 'Memory · Melodic Pads',
+          playable: true,
+          bg: 'linear-gradient(135deg,#eef2ff 0%,#e0e7ff 55%,#c7d2fe 100%)',
+          svg: '<svg width="88" height="88" viewBox="0 0 88 88" fill="none"><rect x="10" y="10" width="31" height="31" rx="9" fill="#0ea5e9"/><rect x="47" y="10" width="31" height="31" rx="9" fill="#f59e0b"/><rect x="10" y="47" width="31" height="31" rx="9" fill="#10b981"/><rect x="47" y="47" width="31" height="31" rx="9" fill="#f43f5e"/><circle cx="44" cy="44" r="12" fill="#fff" stroke="#cbd5e1" stroke-width="2"/></svg>',
+          desc: 'Listen to glowing pentatonic chimes and replay the color sequence step by step.'
+        },
+        {
+          id: 'trophies',
+          title: 'Trophy Case',
+          sub: '12 Unlockable Badges',
+          playable: false,
+          bg: 'linear-gradient(135deg,#fffbeb 0%,#fef3c7 52%,#fde68a 100%)',
+          svg: '<svg width="92" height="92" viewBox="0 0 92 92" fill="none"><circle cx="46" cy="46" r="28" fill="#f59e0b" stroke="#fff" stroke-width="3"/><text x="46" y="55" text-anchor="middle" font-size="30">🏆</text></svg>',
+          desc: 'Track your XP level, personal best scores across every game, recent match history, and 12 glossy badges.'
+        },
+        {
+          id: 'leaderboard',
+          title: 'Global Board',
+          sub: 'Cloud Rankings',
+          playable: false,
+          bg: 'linear-gradient(135deg,#eff6ff 0%,#bfdbfe 52%,#60a5fa 100%)',
+          svg: '<svg width="110" height="78" viewBox="0 0 110 78" fill="none"><rect x="16" y="34" width="22" height="32" rx="6" fill="#0ea5e9"/><rect x="44" y="16" width="22" height="50" rx="6" fill="#f59e0b"/><rect x="72" y="42" width="22" height="24" rx="6" fill="#10b981"/></svg>',
+          desc: 'In the full app, sign in with Google to sync your progress across devices and compare top scores globally.'
+        }
+      ];
+
+      const MINI_TRIVIA = [
+        { q: 'Which planet rolls around the Sun on its side with an axial tilt of about 98°?', opts: ['Neptune', 'Uranus', 'Saturn', 'Venus'], ans: 1, note: 'Uranus has extreme 42-year seasons!' },
+        { q: 'How many hearts does an octopus have?', opts: ['One', 'Two', 'Three', 'Four'], ans: 2, note: 'Two pump blood to the gills, one to the body.' },
+        { q: 'Which city is the capital of Australia?', opts: ['Sydney', 'Melbourne', 'Canberra', 'Perth'], ans: 2, note: 'Canberra was built as a compromise capital.' }
+      ];
+
+      const grid = document.getElementById('channelGrid');
+      CHANNELS.forEach((ch) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tile';
+        btn.setAttribute('aria-label', 'Open ' + ch.title);
+        btn.innerHTML =
+          '<div class="art" style="background:' + ch.bg + '">' + ch.svg + '</div>' +
+          '<div class="sheen"></div><div class="scrim"></div>' +
+          '<div class="tile-info"><div><div class="tile-title">' + ch.title + '</div><div class="tile-sub">' + ch.sub + '</div></div>' +
+          (ch.playable ? '<span class="playable-tag">Try it</span>' : '') + '</div>';
+        btn.addEventListener('mouseenter', sfx.hover);
+        btn.addEventListener('focus', sfx.hover);
+        btn.addEventListener('click', () => openChannel(ch));
+        grid.appendChild(btn);
+      });
+
+      const backdrop = document.getElementById('backdrop');
+      const modalSub = document.getElementById('modalSub');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalBody = document.getElementById('modalBody');
+      const modalActionSlot = document.getElementById('modalActionSlot');
+      let cleanup = null;
+
+      function closeModal() {
+        if (cleanup) { cleanup(); cleanup = null; }
+        backdrop.classList.remove('open');
+      }
+
+      function openModal(sub, title, bodyHtml, actionHtml) {
+        if (cleanup) { cleanup(); cleanup = null; }
+        modalSub.textContent = sub;
+        modalTitle.textContent = title;
+        modalBody.innerHTML = bodyHtml;
+        modalActionSlot.innerHTML = actionHtml || '';
+        backdrop.classList.add('open');
+      }
+
+      function openChannel(ch) {
+        sfx.open();
+        if (ch.id === 'trivia') return startMiniTrivia();
+        if (ch.id === 'reflex') return startMiniReflex();
+        if (ch.id === 'echo') return startMiniEcho();
+        openModal(
+          ch.sub,
+          ch.title,
+          '<p>' + ch.desc + '</p><p style="margin-top:12px;font-size:12px;color:#64748b;">This standalone preview highlights the glossy channel interface plus playable samples of Trivia Splash, Reflex Pulse, and Color Echo. Run the full React app for all 6 games, Trophy Case history, and Google account cloud sync.</p>',
+          ''
+        );
+      }
+
+      function startMiniTrivia() {
+        let i = 0;
+        let correct = 0;
+        function render() {
+          const item = MINI_TRIVIA[i];
+          openModal(
+            'Mini Preview · Question ' + (i + 1) + '/' + MINI_TRIVIA.length,
+            'Trivia Splash',
+            '<p style="font-weight:700;color:#1e293b;margin-bottom:10px;">' + item.q + '</p>' +
+              item.opts.map((o, idx) => '<button type="button" class="quiz-opt" data-idx="' + idx + '">' + o + '</button>').join('') +
+              '<p id="quizNote" style="margin-top:12px;font-size:13px;min-height:18px;"></p>',
+            ''
+          );
+          const btns = modalBody.querySelectorAll('.quiz-opt');
+          btns.forEach((b) => {
+            b.addEventListener('click', () => {
+              const pick = Number(b.getAttribute('data-idx'));
+              btns.forEach((x) => (x.disabled = true));
+              btns[item.ans].classList.add('ok');
+              const note = document.getElementById('quizNote');
+              if (pick === item.ans) {
+                sfx.ok();
+                correct++;
+                addXp(30);
+                note.innerHTML = '<strong style="color:#059669;">Correct!</strong> ' + item.note;
+              } else {
+                sfx.bad();
+                b.classList.add('bad');
+                note.innerHTML = '<strong style="color:#e11d48;">Not quite.</strong> ' + item.note;
+              }
+              modalActionSlot.innerHTML = '<button class="btn-primary" type="button" id="nextQ">' + (i + 1 < MINI_TRIVIA.length ? 'Next' : 'Finish') + '</button>';
+              document.getElementById('nextQ').onclick = () => {
+                sfx.click();
+                if (i + 1 < MINI_TRIVIA.length) { i++; render(); }
+                else {
+                  openModal(
+                    'Preview Complete',
+                    'Nice Run!',
+                    '<p style="font-size:18px;font-weight:700;color:#0284c7;text-align:center;">' + correct + ' / ' + MINI_TRIVIA.length + ' Correct</p><p style="text-align:center;margin-top:6px;">The full BreezeBox app includes 60 curated questions, timed mode, streaks, and answer reviews.</p>',
+                    '<button class="btn-primary" type="button" id="replayQ">Play Again</button>'
+                  );
+                  document.getElementById('replayQ').onclick = startMiniTrivia;
+                }
+              };
+            });
+          });
+        }
+        render();
+      }
+
+      function startMiniReflex() {
+        let phase = 'idle';
+        let timer = null;
+        let t0 = 0;
+        openModal(
+          'Mini Preview · Reaction Test',
+          'Reflex Pulse',
+          '<div class="reflex-wrap"><button type="button" class="reflex-disc" id="rDisc">Tap to Begin</button><p id="rNote" style="font-size:13px;color:#64748b;">Wait for emerald, then tap as fast as you can.</p></div>',
+          ''
+        );
+        const disc = document.getElementById('rDisc');
+        const note = document.getElementById('rNote');
+        cleanup = () => { if (timer) clearTimeout(timer); };
+
+        disc.addEventListener('click', () => {
+          if (phase === 'idle' || phase === 'done' || phase === 'early') {
+            phase = 'wait';
+            disc.className = 'reflex-disc wait';
+            disc.textContent = 'Wait...';
+            note.textContent = 'Hold steady...';
+            timer = setTimeout(() => {
+              phase = 'go';
+              t0 = performance.now();
+              sfx.go();
+              disc.className = 'reflex-disc go';
+              disc.textContent = 'Tap Now!';
+              note.textContent = 'Go!';
+            }, 1200 + Math.random() * 2000);
+          } else if (phase === 'wait') {
+            clearTimeout(timer);
+            sfx.bad();
+            phase = 'early';
+            disc.className = 'reflex-disc early';
+            disc.textContent = 'Too Early';
+            note.textContent = 'Tap to try again.';
+          } else if (phase === 'go') {
+            const ms = Math.max(80, Math.round(performance.now() - t0));
+            sfx.ok();
+            addXp(25);
+            phase = 'done';
+            disc.className = 'reflex-disc';
+            disc.textContent = ms + ' ms';
+            note.textContent = ms < 260 ? 'Quick pulse! Tap to beat it.' : 'Nice! Tap to test again.';
+          }
+        });
+      }
+
+      function startMiniEcho() {
+        let seq = [];
+        let step = 0;
+        let showing = false;
+        let timers = [];
+        cleanup = () => timers.forEach(clearTimeout);
+
+        openModal(
+          'Mini Preview · Sound Memory',
+          'Color Echo',
+          '<p id="eStatus" style="text-align:center;font-weight:600;color:#334155;">Watch & listen...</p>' +
+            '<div class="echo-grid">' +
+            '<button type="button" class="echo-pad p0" data-p="0">Sky</button>' +
+            '<button type="button" class="echo-pad p1" data-p="1">Sun</button>' +
+            '<button type="button" class="echo-pad p2" data-p="2">Mint</button>' +
+            '<button type="button" class="echo-pad p3" data-p="3">Coral</button>' +
+            '</div>',
+          '<button class="btn-primary" type="button" id="echoRestart">Restart</button>'
+        );
+
+        const pads = modalBody.querySelectorAll('.echo-pad');
+        const statusEl = document.getElementById('eStatus');
+
+        function flash(idx) {
+          pads[idx].classList.add('lit');
+          sfx.note(idx);
+          timers.push(setTimeout(() => pads[idx].classList.remove('lit'), 260));
+        }
+
+        function playSeq() {
+          showing = true;
+          step = 0;
+          statusEl.textContent = 'Level ' + seq.length + ' · Watch closely...';
+          seq.forEach((p, idx) => {
+            timers.push(setTimeout(() => flash(p), 380 + idx * 480));
+          });
+          timers.push(setTimeout(() => {
+            showing = false;
+            statusEl.textContent = 'Your turn (' + seq.length + ' note' + (seq.length > 1 ? 's' : '') + ')';
+          }, 380 + seq.length * 480 + 80));
+        }
+
+        function begin() {
+          timers.forEach(clearTimeout);
+          timers = [];
+          seq = [Math.floor(Math.random() * 4)];
+          playSeq();
+        }
+
+        pads.forEach((pad) => {
+          pad.addEventListener('click', () => {
+            if (showing) return;
+            const id = Number(pad.getAttribute('data-p'));
+            flash(id);
+            if (id === seq[step]) {
+              step++;
+              if (step >= seq.length) {
+                addXp(20);
+                seq.push(Math.floor(Math.random() * 4));
+                timers.push(setTimeout(playSeq, 420));
+              }
+            } else {
+              sfx.bad();
+              statusEl.textContent = 'Oops! Reached Level ' + seq.length + '. Tap Restart to play again.';
+              showing = true;
+            }
+          });
+        });
+
+        document.getElementById('echoRestart').onclick = begin;
+        begin();
+      }
+
+      document.getElementById('closeModalBtn').onclick = () => { sfx.back(); closeModal(); };
+      document.getElementById('homeBtn').onclick = () => { sfx.back(); closeModal(); };
+      document.getElementById('backdrop').addEventListener('click', (e) => { if (e.target === backdrop) { sfx.back(); closeModal(); } });
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+      document.getElementById('profileBtn').onclick = () => {
+        sfx.click();
+        openModal(
+          'Guest Preview',
+          'Player Profile',
+          '<p>In the full BreezeBox web app you can customize your glossy avatar orb, choose a nickname, earn 12 trophies, and sign in with Google to sync your progress across devices.</p><p style="margin-top:10px;font-weight:600;color:#0284c7;">Session XP earned: ' + xp.toLocaleString() + '</p>',
+          ''
+        );
+      };
+
+      document.getElementById('trophyBtn').onclick = () => openChannel(CHANNELS[6]);
+
+      const soundBtn = document.getElementById('soundBtn');
+      soundBtn.onclick = () => {
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? '🔊' : '🔇';
+        if (soundOn) sfx.click();
+      };
+
+      function updateClock() {
+        const now = new Date();
+        const h24 = now.getHours();
+        const m = String(now.getMinutes()).padStart(2, '0');
+        document.getElementById('clockTime').textContent = (clock24 ? String(h24).padStart(2, '0') : String(h24 % 12 || 12)) + ':' + m;
+        document.getElementById('clockAmPm').textContent = clock24 ? '' : (h24 >= 12 ? 'PM' : 'AM');
+        document.getElementById('clockDate').textContent = now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+      }
+      document.getElementById('clockBtn').onclick = () => { sfx.click(); clock24 = !clock24; updateClock(); };
+      updateClock();
+      setInterval(updateClock, 1000);
+    })();
+  </script>
+</body>
+</html>
